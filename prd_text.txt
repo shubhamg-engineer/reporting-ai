@@ -1,0 +1,546 @@
+PRODUCT REQUIREMENTS DOCUMENT
+Reporting AI — Finance AI System
+Alphabet Inc.  |  Version 1.0  |  2025
+System
+Stack
+LLM
+Memory
+Reporting AI
+Python + FastAPI + Groq
+Groq (LLaMA 3 / Mixtral)
+Redis 7-day rolling
+LLM SYSTEM CONTEXT — HOW TO READ THIS DOCUMENT
+
+This PRD is written to be parsed and understood by a large language model (LLM) as well as human engineers. Each section is self-contained with explicit field names, typed data structures, and unambiguous acceptance criteria. When instructed to implement a module, treat each H2 section as an independent implementation unit. All API contracts use REST + JSON. All AI reasoning tasks route through the Groq API.
+1. Executive Summary
+The Reporting AI is a production-grade, AI-powered financial reporting department for Alphabet Inc. It replaces static dashboards and manually compiled MIS reports with an intelligent, always-on system that computes KPIs in real time, narrates the story behind every number, delivers persona-aware briefings to Founder, CFO, Finance Team, Operations Lead, and Board, and fires event-triggered reports the moment a competitor moves or a market signal breaks. Every report carries a WHY, not just a WHAT.
+System Name
+Reporting AI — Finance AI Module 4
+Organisation
+Alphabet Inc.
+Primary Users
+Founder / CEO, CFO, Finance Team, Board of Directors, Operations Lead
+LLM Provider
+Groq API — LLaMA 3 70B / Mixtral 8x7B (configurable per task)
+Backend Stack
+Python 3.11+, FastAPI, SQLAlchemy, Celery, Redis, PostgreSQL
+Data Sources
+ERP, CRM, Analytics tools, Spreadsheets, Data warehouse, Market APIs, News feeds
+Memory System
+Redis with 7-day TTL — rolling context window per session + narrative thread store
+Trigger Types
+Scheduled (morning / night) + Event-driven (market, competitor, breaking news)
+Delivery Channels
+Dashboard, PDF board pack, Slack, Email, API feed to Chief Command
+Entity Support
+Single-entity + multi-entity architecture (schema designed for both)
+API Protocol
+REST + JSON over HTTPS, WebSocket for real-time alerts
+Version
+1.0 — MVP Build
+2. Problem Statement
+CONTEXT FOR LLM: This section defines the pain points this system eliminates. Use it to understand WHY each feature exists.
+Problems This System Solves
+The Founder and CFO read the same generic dashboard every morning — no narrative, no context, no WHY behind any number.
+Reports are compiled manually by the finance team — slow, error-prone, and always one version behind reality.
+When a competitor announces earnings or raises a funding round, Alphabet has no automatic internal financial positioning report to respond.
+The CFO report contains data the Founder never sees — and the Founder brief omits details the CFO needs. There is no single truth that scales across personas.
+Anomalies in spend, margin compression, or CAC spikes are discovered weeks late — after the damage is done.
+Board packs are assembled manually each month — taking 2–3 days of finance team time that should be spent on analysis.
+Market movements in wealthtech, mutual funds, crypto, and stock indices have no automatic link to Alphabet’s internal financial posture.
+3. Goals & Success Metrics
+CONTEXT FOR LLM: These are the measurable outcomes the system must achieve. Use them to evaluate whether a feature is complete.
+Goal
+Metric
+Target
+Real-time KPI freshness
+Lag from source to dashboard
+< 60 seconds
+NL query response
+P95 response latency via Groq
+< 3 seconds
+Morning briefing delivery
+On-time dispatch
+100% at 07:00 IST daily
+Night briefing delivery
+On-time dispatch
+100% at 21:00 IST daily
+Competitor trigger latency
+Time from event to report
+< 15 minutes from signal
+Anomaly detection
+Precision vs manual review
+> 90% true positive rate
+Board pack generation
+Time to generate full PDF
+< 45 seconds on demand
+7-day memory recall
+Context accuracy across session
+Zero repeated context loss
+Persona accuracy
+Correct depth per audience
+Validated per role in UAT
+WHY attribution
+Root-cause cited in reports
+100% of flagged variances
+4. Architecture Overview
+CONTEXT FOR LLM: This is the system topology. When routing tasks between modules, use the data flow below. Each component is a separate FastAPI router. All components share the Redis memory layer and PostgreSQL database.
+4.1  Component Map
+Component
+Responsibility
+reporting_router
+Main FastAPI entry point — routes all incoming requests to sub-modules
+kpi_engine
+Computes all KPIs in real time from connected data sources — Revenue, Burn, Gross Margin, EBITDA, CAC, LTV, Runway, Dept spend
+narrative_engine
+Groq-powered module that generates the WHY behind every number — root cause attribution and trend language
+persona_router
+Determines output depth and format per audience — Founder, CFO, Finance Team, Board, Operations Lead
+briefing_scheduler
+APScheduler-based cron — morning (07:00), night (21:00), and event-triggered dispatch
+market_watch_agent
+Monitors competitor events, market indices, wealthtech, mutual funds, crypto, international finance signals
+anomaly_detector
+Statistical and LLM-assisted detection of KPI spikes, drops, and department outliers
+board_pack_engine
+Assembles monthly PDF board pack — narrative + KPI tables + variance analysis
+nl_query_engine
+Groq-powered natural language Q&A over live financial data with 7-day context
+memory_service
+Redis wrapper — 7-day rolling context + narrative thread store per session
+delivery_service
+Dispatches reports via Slack, email, dashboard API, and PDF export
+integration_adapter
+Connects ERP, CRM, Analytics tools, Spreadsheets, Data warehouse, Market APIs
+chief_command_feed
+Structured output endpoint for Finance AI Chief Command layer
+4.2  Data Flow
+Stage
+Description
+Inbound
+FastAPI receives request or scheduler fires — validates via Pydantic — routes to module
+Data ingestion
+integration_adapter pulls from ERP, CRM, analytics, sheets, data warehouse via async connectors
+KPI computation
+kpi_engine processes raw data into computed metrics — stored in PostgreSQL + cached in Redis
+LLM calls
+Module calls Groq API with structured prompt — parses JSON response — retries 3x on failure
+Persistence
+Module writes result to PostgreSQL via SQLAlchemy async ORM
+Memory
+Every interaction writes to Redis: key user:{id}:reporting:session — TTL 7 days sliding
+Narrative
+narrative_engine reads KPI deltas + memory context — generates WHY layer
+Persona routing
+persona_router wraps narrative in correct depth/format for target audience
+Delivery
+delivery_service dispatches via Slack webhook, SMTP email, dashboard API, or PDF
+Outbound
+chief_command_feed exposes /reporting/kpi-summary and /reporting/alerts for Chief Command polling
+5. The Persona Architecture
+CONTEXT FOR LLM: This is the most important design principle of Reporting AI. All five personas receive the SAME underlying data. The persona router controls depth, length, and framing — never content removal. If the CEO asks something, the CFO must have seen it too.
+Core Rule: No persona is information-starved. The Founder brief is short because it is compressed — not because data is hidden. The CFO report is deep because it expands — not because it holds exclusive data. Every persona can always request full depth via NL query.
+Founder / CEO
+CFO
+Finance Team
+Board
+Ops Lead
+5-bullet morning snapshot
+Full narrative + variance deep dive
+Operational detail + anomaly log
+Monthly board pack PDF
+Department P&L + spend alerts
+Cash, runway, top risk, 1 action
+All KPIs + WHY attribution
+Transaction-level anomalies
+Growth story + strategic KPIs
+Cost centre variance + headcount burn
+Plain English, no jargon
+Financial language, full precision
+Working language, data-dense
+Executive narrative, chart-led
+Operational language, action-focused
+6. Module Specifications
+CONTEXT FOR LLM: Each sub-section below is a complete, self-contained module spec. Implement each module as a separate Python file under app/modules/. Each module exposes a FastAPI router registered in app/main.py.
+6.1  KPI Computation Engine
+PURPOSE: Compute all financial KPIs in real time from every connected source. This is the single source of truth for all numbers in every report.
+KPI Definitions & Computation
+KPI
+Formula / Source
+Update Frequency
+Revenue
+Sum of all invoiced amounts in period — from ERP
+Real-time on new invoice
+Burn Rate
+Total cash outflows in period / days in period
+Daily at midnight
+Gross Margin
+(Revenue − COGS) / Revenue × 100
+Daily
+EBITDA
+Revenue − OPEX + Depreciation + Amortisation
+Daily
+CAC
+Total sales & marketing spend / new customers acquired — CRM
+Weekly
+LTV
+Avg revenue per customer × gross margin % × avg customer lifespan
+Weekly
+Runway
+Current cash balance / monthly burn rate (months)
+Daily
+Dept-wise Spend
+Grouped sum of expenses by department cost centre — ERP
+Real-time on transaction
+Budget vs Actual
+Actual spend / budgeted spend per cost centre per period
+Daily
+MoM Growth
+(This month revenue − last month revenue) / last month revenue × 100
+Daily
+YoY Growth
+(This year revenue − last year revenue) / last year revenue × 100
+Monthly
+API Endpoints
+Endpoint
+Description
+GET  /kpi/snapshot
+All current KPIs in one response — used by dashboard and briefing scheduler
+GET  /kpi/{metric}
+Single KPI with historical trend — e.g. /kpi/burn-rate
+GET  /kpi/department/{dept}
+All KPIs scoped to a single department cost centre
+GET  /kpi/budget-vs-actual
+Variance for all cost centres in current period
+GET  /kpi/trend?metric=X&window=30d
+Historical series for any KPI over a rolling window
+POST /kpi/refresh
+Force re-computation from sources — admin use
+Data Model — KPISnapshot
+Field
+Type
+Description
+id
+UUID
+Primary key
+metric_name
+str
+e.g. revenue, burn_rate, gross_margin
+value
+decimal
+Computed value for this snapshot
+unit
+str
+INR, USD, %, months, count
+period
+str
+e.g. 2025-06, Q2FY25, FY2024-25
+delta_mom
+decimal?
+Month-over-month change percentage (nullable)
+delta_yoy
+decimal?
+Year-over-year change percentage (nullable)
+vs_budget
+decimal?
+Actual vs budget variance percentage (nullable)
+entity_id
+UUID?
+Legal entity (null = consolidated across all entities)
+department
+str?
+Cost centre name (nullable for company-wide metrics)
+confidence
+float
+0.0–1.0 — data completeness score from sources
+computed_at
+datetime
+UTC timestamp of computation
+sources
+JSON
+List of data sources used: [{name, last_synced}]
+6.2  AI Narrative Engine
+PURPOSE: Use Groq LLM to generate the WHY behind every number. Every KPI movement gets a cited root-cause explanation — not just a value.
+LLM Prompt Contract — Narrative Generation
+CONTEXT FOR LLM: When invoking Groq for narrative generation, use this exact prompt structure.
+System Prompt Template — Narrative Engine
+You are the Reporting AI for Alphabet Inc., a financial narrative engine. You receive structured JSON containing KPI values, delta changes, budget variances, department breakdowns, and 7-day memory context. Your task is to generate a financial narrative that explains WHY numbers moved — not just that they moved.
+Output ONLY valid JSON. No preamble, no markdown. Schema:
+{ headline: str (max 20 words — the single most important thing), summary: str (max 80 words — 3 sentences: what happened, why, what to watch), kpi_narratives: [{metric: str, value: str, direction: 'UP'|'DOWN'|'STABLE', why: str (max 30 words), severity: 'CRITICAL'|'HIGH'|'MEDIUM'|'LOW'|'POSITIVE'}], anomalies: [{metric: str, description: str, detected_at: str}], memory_links: [{reference: str, date: str, resolution: str|null}], confidence: float (0.0-1.0) }
+Rules: (1) Always cite the data source in why fields. (2) Link to memory context if the same metric was flagged earlier this week. (3) Never hallucinate values or percentages. (4) If data is missing, set confidence < 0.7 and note which source is unavailable.
+API Endpoints
+Endpoint
+Description
+POST /narrative/generate
+Generate WHY narrative for current KPI snapshot — returns full NarrativeReport
+GET  /narrative/latest
+Most recent narrative report — used by briefing scheduler
+GET  /narrative/history?days=7
+Narrative reports for rolling window — used by memory threading
+POST /narrative/explain?metric=X
+On-demand deep explanation for a single KPI movement
+6.3  Briefing Scheduler
+PURPOSE: Deliver the right report to the right person at the right time — automatically, every day, plus event-triggered reports when the market moves.
+Schedule & Trigger Map
+Trigger
+Time / Condition
+Recipients
+Report Type
+Morning briefing
+07:00 IST daily
+All personas
+Persona-aware snapshot + narrative
+Night briefing
+21:00 IST daily
+All personas
+Day summary + next-day flags
+Competitor event
+< 15 min from signal
+Founder + CFO
+Market positioning + internal impact
+Breaking market news
+Real-time on trigger
+Founder + CFO
+Flash report + internal context
+Anomaly detected
+Immediate on detection
+CFO + Finance Team
+Anomaly alert + WHY + action
+Board pack
+1st of each month
+Board of Directors
+Full PDF board pack
+Budget breach
+On threshold breach
+CFO + Ops Lead
+Variance alert + overspend detail
+On-demand
+User request via API/NL
+Requesting persona
+Full report at requested depth
+Competitor & Market Watch — Pre-planned Event Calendar
+The LLM is pre-loaded with a competitor event calendar. When a known date approaches (e.g. a competitor earnings call, a major market event), the system activates the Market Watch Agent at the scheduled time and generates a pre-emptive internal financial positioning report before the event — and a response report immediately after.
+Signal Category
+Sources & Triggers
+Wealthtech competitors
+Funding rounds, product launches, user growth announcements, valuation changes
+Mutual fund industry
+AUM changes, new fund launches, SEBI regulatory actions, AMC announcements
+Crypto / digital assets
+Major price movements (>10%), exchange announcements, RBI / SEBI crypto regulation
+Stock market
+Nifty / Sensex movements >2%, sector-specific crashes or rallies, circuit breakers
+International finance
+Fed rate decisions, USD/INR movements >1%, global liquidity events, FII flows
+Regulatory signals
+SEBI circulars, RBI notifications, MCA filings, CBDT notifications affecting fintech
+Competitor earnings
+Pre-scheduled — known dates loaded into event calendar, activates T-1 pre-brief
+API Endpoints
+Endpoint
+Description
+GET  /briefings/schedule
+View upcoming scheduled briefings and event calendar
+POST /briefings/trigger
+Manually trigger a briefing for any persona
+GET  /briefings/history
+Past briefings with delivery status and recipient log
+POST /events/competitor
+Register a new competitor event in the pre-planned calendar
+GET  /events/calendar
+Full event calendar — planned + auto-detected upcoming events
+6.4  Persona Router
+PURPOSE: Wrap the same narrative and KPI data in the correct depth, language, and format for each audience. Never remove data — only compress or expand.
+LLM Prompt Contract — Persona Formatting
+CONTEXT FOR LLM: Call this after narrative_engine. Pass the full narrative JSON + persona identifier. The output is the final delivery-ready report.
+System Prompt Template — Persona Router
+You are the Persona Router for Reporting AI at Alphabet Inc. You receive a full financial narrative JSON and a persona identifier. Your task is to format the report for that specific audience — adjusting depth, language, and length WITHOUT removing any data.
+Persona rules:
+FOUNDER: 5 bullets max. Plain English. Lead with cash + runway. One action item. All data available on follow-up query.
+CFO: Full narrative. All KPIs with precision. WHY attribution for every movement. Variance table. Anomaly log. Department breakdown.
+FINANCE_TEAM: Operational depth. Transaction-level anomalies. Reconciliation flags. Data source health. Action queue.
+BOARD: Executive narrative. Chart placeholders. Growth story. Strategic KPIs. Risk summary. No operational detail.
+OPS_LEAD: Department P&L. Headcount burn. Cost centre variances. Spend vs target. Operational anomalies only.
+Output ONLY valid JSON. Schema: { persona: str, report_title: str, sections: [{title: str, content: str, data: any}], word_count: int, delivery_format: 'slack'|'email'|'pdf'|'dashboard' }
+6.5  Anomaly Detection Engine
+PURPOSE: Flag unusual KPI movements before any human notices. Statistical detection + LLM reasoning for root cause. Fires alerts immediately.
+Detection Methods
+Method
+Description
+Z-score threshold
+Flag any KPI > 2.5 standard deviations from 30-day rolling mean
+MoM spike detection
+Flag > 20% movement in any KPI versus prior period
+Budget breach alert
+Flag actual spend > 110% of budget for any cost centre
+Runway compression
+Alert if runway drops below 6 months — escalate if below 3 months
+CAC / LTV inversion
+Alert if CAC > LTV — unit economics failure signal
+Dept spend outlier
+Flag department with > 15% overspend vs peer departments in same period
+LLM cross-check
+Groq reviews flagged anomaly + historical context — confirms or dismisses with reasoning
+Anomaly Severity & Escalation
+Severity
+Condition
+Action
+CRITICAL
+CAC > LTV or runway < 3 months
+Immediate — Founder + CFO + Chief Command
+HIGH
+Burn up > 30% MoM or budget breach > 25%
+CFO + Finance Team within 1 hour
+MEDIUM
+KPI > 2.5 sigma or MoM swing > 20%
+Finance Team — next briefing
+LOW
+Mild variance — within expected range
+Logged + included in night briefing
+6.6  Market Watch Agent
+PURPOSE: Monitor global and domestic financial markets, competitor activity, and regulatory signals. Generate a contextual internal impact report whenever a trigger fires.
+LLM Prompt Contract — Market Impact Report
+System Prompt Template — Market Watch Agent
+You are the Market Intelligence unit of Reporting AI for Alphabet Inc., a wealthtech / fintech company. A market or competitor signal has been detected. Your task is to assess its relevance to Alphabet and generate an internal financial positioning report.
+Output ONLY valid JSON. Schema: { signal_title: str, signal_source: str, signal_date: str, relevance_to_alphabet: 'HIGH'|'MEDIUM'|'LOW'|'NONE', impact_areas: [str], internal_context: str (how does this relate to Alphabet's current financial position), recommended_actions: [str]|null, urgency: 'IMMEDIATE'|'TODAY'|'THIS_WEEK'|'MONITOR', flash_summary: str (max 50 words for Founder), full_analysis: str (max 200 words for CFO) }
+Rules: (1) Only flag HIGH/MEDIUM relevance if the event materially affects Alphabet’s competitive position, funding environment, or regulatory exposure. (2) Always ground internal_context in the current KPI snapshot injected into the prompt. (3) Never speculate about competitor internal financials.
+6.7  Board Pack Engine
+PURPOSE: Auto-generate the monthly board pack as a structured PDF. Replaces 2–3 days of manual finance team effort. Delivered on the 1st of each month.
+Board Pack Structure
+Section
+Title
+Content
+1
+Executive Summary
+Headline + 3-sentence narrative — Groq generated
+2
+Financial Performance
+Revenue, Gross Margin, EBITDA — actual vs budget vs prior year
+3
+Cash & Runway
+Cash position, burn rate, runway in months, liquidity analysis
+4
+Unit Economics
+CAC, LTV, LTV/CAC ratio, payback period trend
+5
+Department P&L
+Cost centre breakdown — spend vs budget per department
+6
+Key Risks
+Top 3 financial risks with severity and mitigation status
+7
+Market Context
+Relevant market signals from the month — Market Watch summary
+8
+Next 30 Days
+Upcoming financial events, filing deadlines, strategic flags
+API Endpoints
+Endpoint
+Description
+GET  /board-pack/latest
+Most recent board pack — returns PDF download URL
+POST /board-pack/generate
+Trigger on-demand board pack generation — async job
+GET  /board-pack/status/{job_id}
+Check generation status of async board pack job
+GET  /board-pack/history
+List all past board packs with generation timestamp
+6.8  Natural Language Query Engine
+PURPOSE: Allow all personas to ask plain-English questions and receive instant, cited, context-aware answers powered by Groq — grounded in live data.
+Example Queries & Expected Behaviour
+Query
+Expected Behaviour
+"Why did gross margin drop last month?"
+Query kpi_engine for GM delta — query narrative_engine WHY — cite COGS movement from ERP
+"What is our runway?"
+Query kpi_engine for runway KPI — return value + burn rate context + trend
+"Which department overspent this month?"
+Query kpi_engine/budget-vs-actual — return ranked list of overspend by dept
+"How are we positioned vs competitors right now?"
+Query market_watch_agent latest signals — generate internal context report
+"Generate the board pack for this month"
+Trigger board_pack_engine — return PDF generation job ID
+"What flagged anomalies are unresolved?"
+Query anomaly_detector open alerts — return ranked by severity + age
+"Show me CAC and LTV trend for the last quarter"
+Query kpi_engine/trend for both metrics — return structured data + narrative
+LLM Prompt Contract — NL Query Engine
+System Prompt Template — NL Query Engine
+You are Reporting AI, the intelligent financial reporting assistant for Alphabet Inc. You have access to live financial data injected into this prompt as structured JSON, plus 7-day session memory. Answer the user’s question accurately, in plain English, always citing the data source and date. If the answer requires data you do not have, say so explicitly — never estimate.
+Always: (1) Cite source and date: “As of [date], the KPI engine shows...” (2) Link to prior context if relevant: “This was flagged on [day] and has [worsened/improved]” (3) State clearly WHO should do WHAT by WHEN if action is needed (4) Never hallucinate financial figures, percentages, or reference numbers.
+Memory Integration
+Before responding, query Redis for user:{id}:reporting:session — retrieve last 7 days of conversation context.
+Append current query and response to session after answering.
+If the same metric was discussed earlier this week, reference that context: “You asked about burn rate on Monday — since then it has moved from X to Y.”
+If data has not changed since last query on same topic within 24 hours, return cached response with a staleness flag.
+Session key format: user:{user_id}:reporting:session — TTL 7 days, sliding window.
+7. Non-Functional Requirements
+CONTEXT FOR LLM: These are system-wide constraints that apply to all modules. Implement these as middleware, base classes, or shared utilities.
+Requirement
+Specification
+Performance
+API P95 latency < 500ms for non-LLM endpoints. LLM endpoints < 3s via Groq streaming. KPI refresh < 60s.
+Availability
+99.5% uptime. Health check at GET /health returns 200 within 100ms. Briefing scheduler has dead-letter retry.
+Security
+All endpoints require Bearer token (JWT). No API keys in codebase — env vars only. AES-256 encryption at rest.
+Scalability
+Stateless FastAPI workers behind load balancer. Celery workers scale horizontally for briefing dispatch.
+Multi-entity
+All data models carry entity_id. Consolidated views aggregate across entities. Schema supports both single and multi.
+Data Retention
+KPI snapshots retained 5 years. Narrative reports retained 3 years. Session memory TTL 7 days.
+Error Handling
+All exceptions caught and logged. Failed Groq calls retry 3x with exponential backoff. Failed deliveries to dead-letter queue.
+Observability
+Structured JSON logs via loguru. Prometheus metrics at /metrics. Sentry for error tracking.
+Testing
+Unit test coverage > 80%. Integration tests for all API endpoints. Groq calls mocked in test environment.
+8. Phase Roadmap
+Phase
+Timeline
+Deliverables
+Phase 1
+Weeks 1–3
+FastAPI skeleton, PostgreSQL schema, Redis setup, KPI Engine (mock data), Groq integration, basic NL Q&A, persona router (Founder + CFO)
+Phase 2
+Weeks 4–6
+Narrative Engine, Anomaly Detector, Briefing Scheduler (morning + night), real data connectors (ERP + CRM), 7-day memory threading, Slack + email delivery
+Phase 3
+Weeks 7–10
+Market Watch Agent, Board Pack Engine (PDF), competitor event calendar, all persona modes, multi-entity support, Chief Command integration, full NL query engine
+9. Integration Contracts
+CONTEXT FOR LLM: These define how Reporting AI connects to other Finance AI modules and external systems.
+System
+Integration Detail
+Chief Command Layer
+Polls GET /reporting/kpi-summary and GET /reporting/alerts every 5 min. Reporting AI pushes narrative events via POST /command/events.
+Compliance AI
+Reads GET /reporting/compliance-summary — Reporting AI incorporates compliance health score into board pack risk section.
+Planning AI (FP&A)
+Pulls budget data from Planning AI via GET /planning/budgets — used for budget vs actual computation.
+Accounting AI
+Reads transaction-level data via shared PostgreSQL schema (read-only) — feeds KPI engine revenue and COGS.
+Treasury AI
+Reads cash balance and burn data via GET /treasury/cash-position — used for runway KPI.
+Decision AI
+Reporting AI pushes anomaly flags and narrative summaries to Decision AI event bus for final recommendation layer.
+ERP / Tally / Zoho
+Webhook receiver at POST /integrations/erp-event — handles journal entries, invoices, payment confirmations.
+CRM / HubSpot / Salesforce
+Polls CRM API for pipeline + customer data — feeds CAC, LTV, revenue forecast inputs.
+Market Data APIs
+NSE / BSE, Yahoo Finance, Alpha Vantage, News APIs — feeds Market Watch Agent
+Notification Channels
+Slack (webhook), Email (SMTP), Dashboard (REST) — all configurable per alert severity and persona
+10. Open Questions & Decisions Needed
+Decisions Required from Alphabet Team
+Multi-entity: How many legal entities does Alphabet currently operate? (affects PostgreSQL schema partition design)
+ERP connection: Is Tally, Zoho Books, or SAP the primary ERP? (determines integration adapter priority)
+CRM: Which CRM is active — HubSpot or Salesforce? (affects CAC/LTV pipeline data feed)
+Groq model: LLaMA 3 70B (higher quality) vs Mixtral 8x7B (faster) — or dynamic per task?
+Competitor list: Which specific wealthtech / fintech competitors should be pre-loaded into the event calendar?
+Delivery channels: Slack workspace details + SMTP credentials — needed for Phase 1 delivery setup.
+Auth: Use the same JWT system as Compliance AI or implement shared SSO across Finance AI modules?
+Phase 1 demo date: Is there a hard deadline? (determines scope of mock data vs real connector priority)
+Document ends. Total modules: 8. All specifications above are self-contained and suitable for LLM-assisted code generation.

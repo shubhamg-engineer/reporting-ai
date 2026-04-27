@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+groq
+SQLAlchemy
+aiosqlite
+python-dotenv
+apscheduler

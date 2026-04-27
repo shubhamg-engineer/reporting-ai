@@ -1,0 +1,14 @@
+.anomaly-badge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.6rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-block;
+}
+
+.anomaly-badge.critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+.anomaly-badge.high { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
+.anomaly-badge.medium { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+.anomaly-badge.low, .anomaly-badge.info { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }

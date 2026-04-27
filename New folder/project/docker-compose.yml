@@ -1,0 +1,43 @@
+version: "3.9"
+services:
+  api:
+    build: .
+    ports: ["8001:8000"]    # port 8001 to avoid conflict with Compliance AI
+    env_file: .env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: [".:/app", "report_storage:/tmp/reporting_ai"]
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_DB: reporting_ai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"]
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 5s; timeout: 5s; retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s; timeout: 3s; retries: 5
+
+  celery_worker:
+    build: .
+    command: celery -A app.tasks.celery_app worker --loglevel=info -Q reports,kpis
+    env_file: .env
+    depends_on: [redis, postgres]
+
+volumes:
+  pg_data:
+  redis_data:
+  report_storage:

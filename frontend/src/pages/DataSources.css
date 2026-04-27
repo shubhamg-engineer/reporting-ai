@@ -1,0 +1,101 @@
+/* DataSources.css */
+
+.ds-container { display: flex; flex-direction: column; gap: 1.5rem; }
+
+.ds-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 1rem;
+}
+.ds-header h1 { font-size: 1.6rem; display: flex; align-items: center; }
+.ds-header p  { font-size: 0.83rem; color: var(--text-secondary); margin: 0; }
+
+/* Health banner */
+.ds-health-banner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+}
+.ds-health-banner strong { display: block; font-size: 0.95rem; }
+.ds-health-banner span   { font-size: 0.75rem; color: var(--text-secondary); }
+.health-dots { display: flex; gap: 6px; margin-left: auto; }
+.health-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+}
+.health-dot.dot-connected { background: #10b981; box-shadow: 0 0 6px #10b981; }
+.health-dot.dot-error     { background: #ef4444; }
+.health-dot.dot-degraded  { background: #f59e0b; }
+
+/* Grid */
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+.ds-card { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+.ds-card-header { display: flex; align-items: flex-start; gap: 1rem; }
+.ds-icon-wrap {
+  width: 44px; height: 44px;
+  background: rgba(59,130,246,0.12);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+.ds-card-info { flex: 1; }
+.ds-card-info h3 { font-size: 0.95rem; margin-bottom: 0.2rem; }
+.ds-sync { font-size: 0.72rem; color: var(--text-secondary); }
+
+.ds-status-pill {
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-connected { background: rgba(16,185,129,0.15); color: #10b981; }
+.status-error     { background: rgba(239,68,68,0.15);  color: #ef4444; }
+.status-degraded  { background: rgba(245,158,11,0.15); color: #f59e0b; }
+
+/* Metric chips */
+.ds-metrics-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.metrics-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+/* Expand */
+.ds-expand-btn {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  color: var(--accent-primary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity 0.15s;
+}
+.ds-expand-btn:hover { opacity: 0.7; }
+
+/* Raw data table */
+.ds-raw-data {
+  background: rgba(0,0,0,0.2);
+  border-radius: 10px;
+  padding: 0.75rem;
+  overflow: hidden;
+}
+.ds-raw-table { width: 100%; border-collapse: collapse; }
+.ds-raw-table tr:not(:last-child) td { border-bottom: 1px solid rgba(255,255,255,0.04); }
+.ds-raw-table td { padding: 0.4rem 0.5rem; font-size: 0.78rem; }
+.raw-key { color: var(--text-secondary); text-transform: capitalize; }
+.raw-val { color: var(--text-primary); font-weight: 600; text-align: right; }

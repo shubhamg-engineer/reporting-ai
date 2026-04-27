@@ -1,0 +1,48 @@
+/* Existing styles from Dashboard.css for kpi-card can be moved here or kept there.
+   For now, we'll ensure the base styles exist if they don't already. */
+.kpi-card {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.kpi-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.kpi-card h3 {
+  font-size: 1rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.kpi-card .value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.icon {
+  padding: 0.5rem;
+  border-radius: 8px;
+}
+
+.icon.positive { background: rgba(16, 185, 129, 0.1); color: #10b981; }
+.icon.neutral { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+.icon.negative { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
+
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.trend.positive { color: #10b981; }
+.trend.negative { color: #ef4444; }
+.trend.neutral { color: #94a3b8; }
